@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  # Laravel Application
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: infraloop-app
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - .:/var/www/html
+      - ./storage:/var/www/html/storage
+    environment:
+      - APP_ENV=production
+      - APP_DEBUG=false
+    depends_on:
+      - mysql
+      - redis
+    networks:
+      - infraloop-network
+
+  # MySQL Database
+  mysql:
+    image: mysql:8.0
+    container_name: infraloop-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: infraloop
+      MYSQL_ROOT_PASSWORD: P@ssw0rd
+      MYSQL_USER: infraloop_user
+      MYSQL_PASSWORD: InfraLoop@2026#Secure
+    volumes:
+      - mysql-data:/var/lib/mysql
+    ports:
+      - "3306:3306"
+    networks:
+      - infraloop-network
+
+  # Redis Cache
+  redis:
+    image: redis:alpine
+    container_name: infraloop-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    networks:
+      - infraloop-network
+
+  # Queue Worker
+  queue:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: infraloop-queue
+    restart: unless-stopped
+    command: php artisan queue:work --tries=3
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      - mysql
+      - redis
+    networks:
+      - infraloop-network
+
+# Networks
+networks:
+  infraloop-network:
+    driver: bridge
+
+# Volumes
+volumes:
+  mysql-data:
+    driver: local
